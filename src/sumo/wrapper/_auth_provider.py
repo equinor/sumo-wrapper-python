@@ -18,9 +18,7 @@ from msal_extensions.persistence import FilePersistence
 from msal_extensions.token_cache import PersistedTokenCache
 
 from ._retry_strategy import _log_retry_info, _return_last_value
-
-if not sys.platform.startswith("linux"):
-    from msal_extensions import build_encrypted_persistence
+from .gpg_persistence_shim import build_encrypted_persistence
 
 
 def scope_for_resource(resource_id):
@@ -181,31 +179,21 @@ class AuthProviderRefreshToken(AuthProvider):
     before_sleep=_log_retry_info,
 )
 def get_token_cache(resource_id, suffix):
-    # https://github.com/AzureAD/microsoft-authentication-extensions-\
-    # for-python
-    # Encryption not supported on linux servers like rgs, and
-    # neither is common usage from many cluster nodes.
-    # Encryption is supported on Windows and Mac.
-
     cache = None
     token_path = get_token_path(resource_id, suffix)
-    if sys.platform.startswith("linux"):
-        persistence = FilePersistence(token_path)
-        cache = PersistedTokenCache(persistence)
-    else:
-        if os.path.exists(token_path):
-            encrypted_persistence = build_encrypted_persistence(token_path)
-            try:
-                token = encrypted_persistence.load()
-            except Exception:
-                # This code will encrypt an unencrypted existing file
-                token = FilePersistence(token_path).load()
-                with open(token_path, "w") as f:
-                    f.truncate()
+    if os.path.exists(token_path):
+        encrypted_persistence = build_encrypted_persistence(token_path)
+        try:
+            token = encrypted_persistence.load()
+        except Exception:
+            # This code will encrypt an unencrypted existing file
+            token = FilePersistence(token_path).load()
+            with open(token_path, "w") as f:
+                f.truncate()
                 encrypted_persistence.save(token)
 
-        persistence = build_encrypted_persistence(token_path)
-        cache = PersistedTokenCache(persistence)
+    persistence = build_encrypted_persistence(token_path)
+    cache = PersistedTokenCache(persistence)
     return cache
 
 
