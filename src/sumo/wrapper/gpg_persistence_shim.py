@@ -45,7 +45,6 @@ class GPGPersistence:
         )
         with open(self.location, "w") as f:
             f.write(res.stdout)
-        print("saved cached token via gpg")
         return res.stdout
 
 
