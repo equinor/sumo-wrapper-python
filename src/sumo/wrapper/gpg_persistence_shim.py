@@ -50,7 +50,10 @@ class GPGPersistence:
 
 def build_encrypted_persistence(location):
     if sys.platform.startswith("linux"):
-        return GPGPersistence(location)
+        if os.path.exists(os.path.expanduser("~/.gnupg")):
+            return GPGPersistence(location)
+        else:
+            return None
     else:
         return msal_extensions.build_encrypted_persistence(location)
 

@@ -181,18 +181,19 @@ class AuthProviderRefreshToken(AuthProvider):
 def get_token_cache(resource_id, suffix):
     cache = None
     token_path = get_token_path(resource_id, suffix)
+    encrypted_persistence = None
     if os.path.exists(token_path):
         encrypted_persistence = build_encrypted_persistence(token_path)
-        try:
-            token = encrypted_persistence.load()
-        except Exception:
-            # This code will encrypt an unencrypted existing file
-            token = FilePersistence(token_path).load()
-            with open(token_path, "w") as f:
-                f.truncate()
-                encrypted_persistence.save(token)
-
-    persistence = build_encrypted_persistence(token_path)
+        if encrypted_persistence is not None:
+            try:
+                token = encrypted_persistence.load()
+            except Exception:
+                # This code will encrypt an unencrypted existing file
+                token = FilePersistence(token_path).load()
+                with open(token_path, "w") as f:
+                    f.truncate()
+                    encrypted_persistence.save(token)
+    persistence = encrypted_persistence or FilePersistence(token_path)
     cache = PersistedTokenCache(persistence)
     return cache
 
