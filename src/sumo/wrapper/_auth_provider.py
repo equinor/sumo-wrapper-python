@@ -1,3 +1,4 @@
+import contextlib
 import errno
 import json
 import os
@@ -483,10 +484,13 @@ def cleanup_shared_keys():
     for f in os.listdir(tokendir):
         ff = os.path.join(tokendir, f)
         if os.path.isfile(ff):
-            (_, ext) = os.path.splitext(ff)
+            (base, ext) = os.path.splitext(os.path.basename(ff))
             if ext.lower() == ".sharedkey":
-                try:
-                    with open(ff, "r") as file:
+                if base.lower().endswith("+fallback"):
+                    with contextlib.suppress(Exception):
+                        os.unlink(ff)
+                else:
+                    with contextlib.suppress(Exception), open(ff, "r") as file:
                         token = file.read()
                         pq = parse_qs(token)
                         se = pq["se"][0]
@@ -494,6 +498,4 @@ def cleanup_shared_keys():
                         now = datetime.now(UTC)
                         if now.timestamp() > end.timestamp():
                             os.unlink(ff)
-                except Exception:  # noqa: S110
-                    pass
     return
