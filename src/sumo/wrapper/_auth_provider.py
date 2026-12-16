@@ -9,7 +9,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs
 
-import httpx
 import jwt
 import msal
 import tenacity as tn
@@ -106,17 +105,6 @@ class AuthProvider:
             f.write(token)
         protect_token_cache(self._resource_id, ".sharedkey", case_uuid)
 
-    def _store_fallback_auth(self, sumo_client):
-        sync_client = sumo_client._client
-        if sync_client is None:
-            sumo_client._client = httpx.Client()
-        token = sumo_client.get("/createfallbackauth").text
-        self.store_shared_access_key_for_case("fallback", token)
-        sumo_client._client = sync_client
-
-    def store_fallback_auth(self, sumo_client):
-        return
-
     def has_case_token(self, case_uuid):
         return os.path.exists(
             get_token_path(self._resource_id, ".sharedkey", case_uuid)
@@ -141,9 +129,6 @@ class AuthProviderSilent(AuthProvider):
         self._resource_id = resource_id
 
         self._scope = scope_for_resource(resource_id)
-
-    def store_fallback_auth(self, sumo_client):
-        self._store_fallback_auth(sumo_client)
 
 
 class AuthProviderAccessToken(AuthProvider):
@@ -297,9 +282,6 @@ class AuthProviderInteractive(AuthProvider):
             "Equinor Azure login for Sumo access was successful (interactive)"
         )
         return
-
-    def store_fallback_auth(self, sumo_client):
-        self._store_fallback_auth(sumo_client)
 
 
 class AuthProviderDeviceCode(AuthProvider):
@@ -490,9 +472,6 @@ def get_auth_provider(
         token = auth_interactive.get_token()
         if token is not None:
             return auth_interactive
-    # ELSE
-    if os.path.exists(get_token_path(resource_id, ".sharedkey", "fallback")):
-        return AuthProviderSumoToken(resource_id, "fallback")
     # ELSE
     return AuthProviderNone(resource_id)
 

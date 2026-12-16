@@ -149,9 +149,6 @@ class SumoClient:
 
         self.base_url = base_url
 
-        with contextlib.suppress(Exception):
-            self.auth.store_fallback_auth(self)
-
     def __enter__(self):
 
         return self
